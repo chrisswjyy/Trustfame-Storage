@@ -3,7 +3,7 @@
 Cloud storage open source dari **Trustfame Digital**. Pasang di VPS atau komputer sendiri dengan satu perintah.
 
 > **Data semua ditanggung VPS/komputer masing-masing. Tidak ada sharing data.**
-> File dan akun disimpan di perangkat kamu, tidak dikirim ke Trustfame Digital. Keamanan dan backup data menjadi tanggung jawab pemilik server. Akses lewat internet melewati jaringan Cloudflare (lihat bagian Quick Tunnel).
+> File dan akun disimpan di perangkat kamu, tidak dikirim ke Trustfame Digital. Keamanan dan backup data menjadi tanggung jawab pemilik server. Akses lewat internet melewati jaringan Cloudflare 
 
 ## Fitur
 
