@@ -18,6 +18,7 @@ sidebar($user, 'all');
   <?php endif ?>
   <div class="toolbar">
     <div id="crumbs"></div>
+    <button class="danger" id="emptytrash" hidden>Kosongkan Sampah</button>
     <button id="newfolder"><?= icon('folder') ?>Folder baru</button>
     <button class="primary" id="pick"><?= icon('upload') ?>Unggah</button>
     <input type="file" id="file" multiple hidden>
@@ -26,5 +27,9 @@ sidebar($user, 'all');
   <div id="uploads"></div>
 </main>
 <dialog id="preview"><div class="phead"><b id="pname"></b><button class="ghost" id="pclose">Tutup</button></div><div id="pbody"></div></dialog>
+<dialog id="share"><div class="phead"><b id="sname"></b><button class="ghost" id="sclose">Tutup</button></div>
+  <p class="note">Siapa pun yang punya tautan ini bisa melihat dan mengunduh file.</p>
+  <div class="row"><input id="slink" readonly><button class="primary" id="scopy">Salin</button></div>
+  <p class="note"><button id="sstop" class="danger">Hentikan berbagi</button></p></dialog>
 <script src="assets/app.js?v=<?= filemtime(__DIR__ . '/assets/app.js') ?>"></script>
 </body></html>

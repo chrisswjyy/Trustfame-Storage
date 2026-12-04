@@ -50,6 +50,8 @@
     down: svg('<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>'),
     edit: svg('<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>'),
     trash: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'),
+    link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
+    restore: svg('<path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/>'),
   };
 
   let dir = '', cat = 'all', items = [], seq = 0;
@@ -65,6 +67,14 @@
     const mine = ++seq;
     const all = cat !== 'all' || $('q').value.trim() !== '';
     try {
+      if (cat === 'trash') {
+        const t = await api('trash');
+        if (mine !== seq) return;
+        items = t.items;
+        showStats(t.stats);
+        render();
+        return;
+      }
       const d = await api('list', { path: all ? '' : dir, ...(all ? { all: 1 } : {}) });
       if (mine !== seq) return;
       items = d.items;
@@ -78,7 +88,7 @@
   function crumbs() {
     const box = $('crumbs');
     box.textContent = '';
-    const names = { all: 'File Saya', image: 'Foto', video: 'Video', audio: 'Musik', doc: 'Dokumen' };
+    const names = { all: 'File Saya', image: 'Foto', video: 'Video', audio: 'Musik', doc: 'Dokumen', trash: 'Sampah' };
     const add = (label, to) => {
       const b = el('button', 'crumb', label);
       b.onclick = () => { dir = to; $('q').value = ''; load(); };
@@ -90,6 +100,7 @@
 
   function render() {
     crumbs();
+    if (cat === 'trash') { renderTrash(); return; }
     const q = $('q').value.trim().toLowerCase();
     const shown = items
       .filter(f => (cat === 'all' || kind(f) === cat) && (!q || f.name.toLowerCase().includes(q)))
@@ -100,44 +111,98 @@
       return;
     }
     shown.forEach(f => {
-      const k = kind(f);
-      const card = el('div', 'item ' + k);
-      const open = el('button', 'open');
-      const thumb = el('span', 'thumb');
-      if (k === 'image' && !['svg', 'heic', 'bmp'].includes(ext(f.name))) {
-        const img = el('img');
-        img.loading = 'lazy';
-        img.alt = '';
-        img.src = url(f, true);
-        thumb.append(img);
-      } else thumb.innerHTML = icons[k];
-      const meta = el('span', 'meta');
-      meta.append(el('b', '', f.name), el('small', '', (f.dir ? 'Folder' : size(f.size)) + ' / ' + new Date(f.time * 1000).toLocaleDateString('id-ID')));
-      open.append(thumb, meta);
-      open.title = f.name;
+      const { card, open, act } = build(f, true);
       open.onclick = () => {
         if (f.dir) { dir = f.path; cat = 'all'; $('q').value = ''; mark(); load(); } else preview(f);
       };
-      const acts = el('span', 'acts');
-      const act = (name, title, fn) => {
-        const b = el('button', 'ghost');
-        b.innerHTML = icons[name];
-        b.title = title;
-        b.onclick = fn;
-        acts.append(b);
-      };
       if (!f.dir) act('down', 'Unduh', () => { location.href = url(f); });
+      if (!f.dir) act('link', f.shared ? 'Tautan berbagi (aktif)' : 'Bagikan dengan tautan', () => shareFile(f), f.shared);
       act('edit', 'Ganti nama', () => {
         const name = prompt('Nama baru', f.name);
         if (name && name !== f.name) change('rename', f.path, name);
       });
       act('trash', 'Hapus', () => {
-        if (confirm(`Hapus "${f.name}" secara permanen?`)) change('delete', f.path);
+        if (confirm(`Pindahkan "${f.name}" ke Sampah? Item di Sampah dihapus permanen setelah 30 hari.`)) change('delete', f.path);
       });
-      card.append(open, acts);
       list.append(card);
     });
   }
+
+  // Kartu file/folder; dipakai daftar biasa dan Sampah
+  function build(f, withThumb, small) {
+    const k = kind(f);
+    const card = el('div', 'item ' + k);
+    const open = el('button', 'open');
+    const thumb = el('span', 'thumb');
+    if (withThumb && k === 'image' && !['svg', 'heic', 'bmp'].includes(ext(f.name))) {
+      const img = el('img');
+      img.loading = 'lazy';
+      img.alt = '';
+      img.src = url(f, true);
+      thumb.append(img);
+    } else thumb.innerHTML = icons[k];
+    const meta = el('span', 'meta');
+    meta.append(el('b', '', f.name), el('small', '', small || (f.dir ? 'Folder' : size(f.size)) + ' / ' + new Date(f.time * 1000).toLocaleDateString('id-ID')));
+    open.append(thumb, meta);
+    open.title = f.name;
+    const acts = el('span', 'acts');
+    const act = (name, title, fn, on) => {
+      const b = el('button', 'ghost' + (on ? ' on' : ''));
+      b.innerHTML = icons[name];
+      b.title = title;
+      b.onclick = fn;
+      acts.append(b);
+    };
+    card.append(open, acts);
+    return { card, open, act };
+  }
+
+  function renderTrash() {
+    const q = $('q').value.trim().toLowerCase();
+    const shown = items.filter(f => !q || f.name.toLowerCase().includes(q));
+    list.textContent = '';
+    if (!shown.length) {
+      list.append(el('div', 'empty', q ? 'Tidak ada hasil.' : 'Sampah kosong.'));
+      return;
+    }
+    list.append(el('div', 'trashnote', 'Item di sini dihapus permanen otomatis setelah 30 hari.'));
+    shown.forEach(f => {
+      const { card, open, act } = build(f, false, `${f.dir ? 'Folder' : size(f.size)} / sisa ${f.left} hari`);
+      open.disabled = true;
+      act('restore', 'Pulihkan', () => trashChange('restore', f));
+      act('trash', 'Hapus permanen', () => {
+        if (confirm(`Hapus "${f.name}" permanen? Tidak bisa dikembalikan.`)) trashChange('purge', f);
+      });
+      list.append(card);
+    });
+  }
+
+  async function trashChange(action, f) {
+    try { await send(action, { id: f.id }); } catch (e) { alert(e.message); }
+    load();
+  }
+
+  async function shareFile(f) {
+    try {
+      const d = await send('share', { path: f.path });
+      const link = location.origin + '/s/' + d.token;
+      $('sname').textContent = f.name;
+      $('slink').value = link;
+      $('scopy').textContent = 'Salin';
+      $('scopy').onclick = async () => {
+        try { await navigator.clipboard.writeText(link); } catch (e) { $('slink').select(); document.execCommand('copy'); }
+        $('scopy').textContent = 'Tersalin';
+      };
+      $('sstop').onclick = async () => {
+        try { await send('unshare', { path: f.path }); } catch (e) { alert(e.message); }
+        $('share').close();
+        load();
+      };
+      $('share').showModal();
+      load();
+    } catch (e) { alert(e.message); }
+  }
+  $('sclose').onclick = () => $('share').close();
 
   async function change(action, path, name) {
     const body = new FormData();
@@ -191,16 +256,25 @@
     }
   }
 
-  const mark = () => document.querySelectorAll('[data-cat]').forEach(a => a.classList.toggle('active', a.dataset.cat === cat));
+  const mark = () => {
+    document.querySelectorAll('[data-cat]').forEach(a => a.classList.toggle('active', a.dataset.cat === cat));
+    $('newfolder').hidden = $('pick').hidden = cat === 'trash';
+    $('emptytrash').hidden = cat !== 'trash';
+  };
   const route = () => {
     const h = location.hash.slice(1);
-    cat = types[h] ? h : 'all';
+    cat = types[h] || h === 'trash' ? h : 'all';
     dir = '';
     mark();
     $('side').classList.remove('show');
     load();
   };
   window.addEventListener('hashchange', route);
+  $('emptytrash').onclick = async () => {
+    if (!items.length || !confirm('Kosongkan Sampah? Semua item dihapus permanen.')) return;
+    try { await send('emptytrash', {}); } catch (e) { alert(e.message); }
+    load();
+  };
   $('pick').onclick = () => $('file').click();
   $('file').onchange = e => { upload([...e.target.files]); e.target.value = ''; };
   $('newfolder').onclick = () => {
@@ -216,6 +290,6 @@
   try { if (localStorage.getItem('tfview') === 'list') list.classList.remove('grid'); } catch (e) {}
   window.addEventListener('dragover', e => { e.preventDefault(); main.classList.add('drag'); });
   window.addEventListener('dragleave', e => { if (!e.relatedTarget) main.classList.remove('drag'); });
-  window.addEventListener('drop', e => { e.preventDefault(); main.classList.remove('drag'); upload([...e.dataTransfer.files]); });
+  window.addEventListener('drop', e => { e.preventDefault(); main.classList.remove('drag'); if (cat !== 'trash') upload([...e.dataTransfer.files]); });
   route();
 })();

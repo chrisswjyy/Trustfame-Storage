@@ -35,48 +35,23 @@ if ($action === 'list') {
             $items[] = ['name' => $n, 'path' => $prefix . $n, 'dir' => is_dir($p), 'size' => is_dir($p) ? 0 : filesize($p), 'time' => filemtime($p)];
         }
     }
+    trash_purge($user);
+    $links = [];
+    foreach (shares() as $t => $sh) if ($sh['uid'] === $user['id']) $links[$sh['path']] = $t;
+    foreach ($items as &$it) if (!$it['dir'] && isset($links[$it['path']])) $it['shared'] = $links[$it['path']];
+    unset($it);
+    out(['items' => $items, 'stats' => storage_stats($user)]);
+}
+
+if ($action === 'trash') {
+    $items = trash_items($user);
+    usort($items, fn($x, $y) => $y['time'] <=> $x['time']);
     out(['items' => $items, 'stats' => storage_stats($user)]);
 }
 
 if ($action === 'download') {
     if (!is_file($target)) fail('File tidak ditemukan.', 404);
-    // Hanya tipe aman yang boleh tampil di browser; HTML dan SVG selalu diunduh
-    $inline = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp',
-        'mp4' => 'video/mp4', 'webm' => 'video/webm', 'mov' => 'video/quicktime', 'mp3' => 'audio/mpeg', 'wav' => 'audio/wav',
-        'ogg' => 'audio/ogg', 'm4a' => 'audio/mp4', 'pdf' => 'application/pdf', 'txt' => 'text/plain; charset=utf-8'];
-    $ext = strtolower(pathinfo($target, PATHINFO_EXTENSION));
-    $show = !empty($_GET['inline']) && isset($inline[$ext]);
-    $size = filesize($target);
-    $start = 0;
-    $end = $size - 1;
-    header('Content-Type: ' . ($show ? $inline[$ext] : 'application/octet-stream'));
-    header('Content-Disposition: ' . ($show ? 'inline' : 'attachment') . "; filename*=UTF-8''" . rawurlencode(basename($target)));
-    header('Accept-Ranges: bytes');
-    // Range request supaya video bisa digeser dan unduhan bisa dilanjutkan
-    if ($size > 0 && preg_match('/^bytes=(\d*)-(\d*)$/', $_SERVER['HTTP_RANGE'] ?? '', $m) && ($m[1] . $m[2]) !== '') {
-        if ($m[1] === '') {
-            $start = max(0, $size - (int) $m[2]);
-        } else {
-            $start = (int) $m[1];
-            if ($m[2] !== '') $end = min($end, (int) $m[2]);
-        }
-        if ($start > $end) { http_response_code(416); header("Content-Range: bytes */$size"); exit; }
-        http_response_code(206);
-        header("Content-Range: bytes $start-$end/$size");
-    }
-    $left = $end - $start + 1;
-    header('Content-Length: ' . $left);
-    set_time_limit(0);
-    while (ob_get_level()) ob_end_clean();
-    $h = fopen($target, 'rb');
-    fseek($h, $start);
-    while ($left > 0 && !feof($h) && !connection_aborted()) {
-        $buf = fread($h, min(262144, $left));
-        $left -= strlen($buf);
-        echo $buf;
-        flush();
-    }
-    exit;
+    send_file($target, !empty($_GET['inline']));
 }
 
 if (!$post) fail('Aksi tidak dikenal.', 404);
@@ -95,20 +70,65 @@ if ($action === 'rename') {
     $new = dirname($target) . '/' . $name;
     if (file_exists($new) && strcasecmp($name, basename($target)) !== 0) fail('Nama sudah dipakai.');
     rename($target, $new);
+    $old = trim($path, '/');
+    $parent = dirname($old);
+    shares_move($user['id'], $old, ($parent === '.' ? '' : $parent . '/') . $name);
     out(['ok' => true]);
 }
 
 if ($action === 'delete') {
+    // Masuk Sampah dulu; dihapus permanen otomatis setelah TRASH_DAYS hari
     if ($target === $root || !file_exists($target)) fail('File tidak ditemukan.');
-    $remove = function (string $p) use (&$remove): void {
-        if (is_dir($p) && !is_link($p)) {
-            foreach (array_diff(scandir($p), ['.', '..']) as $n) $remove("$p/$n");
-            rmdir($p);
-        } else {
-            unlink($p);
+    try { trash_put($user, $target, $path); } catch (Throwable $e) { fail($e->getMessage(), 500); }
+    shares_move($user['id'], $path, null);
+    out(['ok' => true]);
+}
+
+if ($action === 'restore' || $action === 'purge') {
+    $id = (string) ($_GET['id'] ?? '');
+    $box = trash_dir($user) . '/' . $id;
+    $m = preg_match('/^[a-f0-9]{16}$/', $id) ? json_decode((string) @file_get_contents("$box/meta.json"), true) : null;
+    if (!is_array($m) || !isset($m['name'])) fail('Item tidak ditemukan di Sampah.', 404);
+    if ($action === 'purge') { remove_tree($box); out(['ok' => true]); }
+    // Kembali ke folder asal; jika folder asal sudah tidak ada, ke folder utama
+    $parent = resolve($user, (string) ($m['from'] ?? ''));
+    if (!$parent || !is_dir($parent)) $parent = $root;
+    $name = (string) $m['name'];
+    $info = pathinfo($name);
+    $dest = "$parent/$name";
+    for ($i = 1; file_exists($dest); $i++) {
+        $dest = !empty($m['dir']) || !isset($info['extension'])
+            ? "$parent/$name ($i)"
+            : "$parent/{$info['filename']} ($i)." . $info['extension'];
+    }
+    if (!rename("$box/data", $dest)) fail('Gagal memulihkan.', 500);
+    remove_tree($box);
+    out(['ok' => true]);
+}
+
+if ($action === 'emptytrash') {
+    foreach (trash_items($user) as $it) remove_tree(trash_dir($user) . '/' . $it['id']);
+    out(['ok' => true]);
+}
+
+if ($action === 'share') {
+    if (!is_file($target)) fail('File tidak ditemukan.', 404);
+    $rel = trim($path, '/');
+    $token = '';
+    update_shares(function (array $all) use (&$token, $user, $rel) {
+        foreach ($all as $t => $s) {
+            if ($s['uid'] === $user['id'] && $s['path'] === $rel) { $token = $t; return $all; }
         }
-    };
-    $remove($target);
+        $token = bin2hex(random_bytes(16));
+        $all[$token] = ['uid' => $user['id'], 'path' => $rel, 'created' => time()];
+        return $all;
+    });
+    out(['token' => $token]);
+}
+
+if ($action === 'unshare') {
+    $rel = trim($path, '/');
+    update_shares(fn(array $all) => array_filter($all, fn($s) => !($s['uid'] === $user['id'] && $s['path'] === $rel)));
     out(['ok' => true]);
 }
 

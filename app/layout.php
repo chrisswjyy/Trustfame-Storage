@@ -14,6 +14,7 @@ function icon(string $name): string
         'folder' => '<path d="M3 6h6l2 2h10v11H3z"/>',
         'search' => '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
         'grid' => '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
+        'trash' => '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
         'menu' => '<path d="M4 6h16M4 12h16M4 18h16"/>',
     ];
     return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' . ($p[$name] ?? '') . '</svg>';
@@ -25,14 +26,14 @@ function page_head(string $title, string $class = ''): void
     echo '<!doctype html><html lang="id"><head><meta charset="utf-8">'
         . '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">'
         . '<meta name="theme-color" content="#1a66ff"><title>' . e($title) . ' - Trustfame Cloud Storage</title>'
-        . '<link rel="stylesheet" href="assets/style.css?v=' . $v . '"><script src="assets/nozoom.js" defer></script>'
+        . '<link rel="stylesheet" href="/assets/style.css?v=' . $v . '"><script src="/assets/nozoom.js" defer></script>'
         . '</head><body class="' . e($class) . '">';
 }
 
 function sidebar(array $user, string $active): void
 {
     echo '<aside id="side"><div class="brand">' . icon('logo') . '<span>Trustfame<small>Cloud Storage</small></span></div><nav>';
-    $items = ['all' => ['drive', 'File Saya'], 'image' => ['image', 'Foto'], 'video' => ['video', 'Video'], 'audio' => ['audio', 'Musik'], 'doc' => ['doc', 'Dokumen']];
+    $items = ['all' => ['drive', 'File Saya'], 'image' => ['image', 'Foto'], 'video' => ['video', 'Video'], 'audio' => ['audio', 'Musik'], 'doc' => ['doc', 'Dokumen'], 'trash' => ['trash', 'Sampah']];
     foreach ($items as $k => [$i, $label]) {
         echo '<a href="main#' . $k . '" data-cat="' . $k . '"' . ($active === $k ? ' class="active"' : '') . '>' . icon($i) . $label . '</a>';
     }

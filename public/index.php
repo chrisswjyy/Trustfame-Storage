@@ -2,6 +2,7 @@
 // URL tanpa .php: /main, /admin, /api diteruskan ke file aslinya
 $route = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 if (in_array($route, ['/main', '/admin', '/api'], true)) { require __DIR__ . $route . '.php'; exit; }
+if (preg_match('#^/s/[a-f0-9]{32}(/file)?$#', $route)) { require __DIR__ . '/share.php'; exit; }
 if (!in_array($route, ['/', '/index.php'], true)) { http_response_code(404); exit('Halaman tidak ditemukan.'); }
 require __DIR__ . '/../app/bootstrap.php';
 require ROOT . '/app/layout.php';
