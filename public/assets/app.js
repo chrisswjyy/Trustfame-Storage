@@ -1,8 +1,8 @@
 (() => {
   const $ = id => document.getElementById(id);
   const main = $('main');
-  $('menu')?.addEventListener('click', e => { e.stopPropagation(); $('side').classList.toggle('open'); });
-  main.addEventListener('click', () => $('side').classList.remove('open'));
+  $('menu')?.addEventListener('click', e => { e.stopPropagation(); $('side').classList.toggle('show'); });
+  main.addEventListener('click', () => $('side').classList.remove('show'));
 
   const size = b => {
     const u = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -197,7 +197,7 @@
     cat = types[h] ? h : 'all';
     dir = '';
     mark();
-    $('side').classList.remove('open');
+    $('side').classList.remove('show');
     load();
   };
   window.addEventListener('hashchange', route);

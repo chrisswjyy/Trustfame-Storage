@@ -71,7 +71,7 @@ dialog{margin:auto;width:min(900px,94vw);border:0;border-radius:14px;padding:14p
 .danger{color:#b42323}
 @media(max-width:760px){
   aside{transform:translateX(-100%);transition:transform .2s;visibility:hidden}
-  aside.open{transform:none;visibility:visible;box-shadow:0 0 0 100vmax #10172566}
+  aside.show{transform:none;visibility:visible;box-shadow:0 0 0 100vmax #10172566}
   .app main{margin-left:0;padding:12px 14px 90px}
   .menu{display:inline-flex}
   #list.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
