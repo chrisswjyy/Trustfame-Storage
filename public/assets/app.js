@@ -15,8 +15,8 @@
     $('free').textContent = `Sisa ${size(s.free)}`;
   };
   const api = async (action, params = {}, opts) => {
-    const res = await fetch('api.php?' + new URLSearchParams({ action, ...params }), opts);
-    if (res.status === 401) location.href = 'index.php';
+    const res = await fetch('api?' + new URLSearchParams({ action, ...params }), opts);
+    if (res.status === 401) location.href = '/';
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Terjadi kesalahan.');
     return data;
@@ -53,7 +53,7 @@
   };
 
   let dir = '', cat = 'all', items = [], seq = 0;
-  const url = (f, inline) => 'api.php?' + new URLSearchParams({ action: 'download', path: f.path, ...(inline ? { inline: 1 } : {}) });
+  const url = (f, inline) => 'api?' + new URLSearchParams({ action: 'download', path: f.path, ...(inline ? { inline: 1 } : {}) });
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;

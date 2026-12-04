@@ -1,4 +1,8 @@
 <?php
+// URL tanpa .php: /main, /admin, /api diteruskan ke file aslinya
+$route = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if (in_array($route, ['/main', '/admin', '/api'], true)) { require __DIR__ . $route . '.php'; exit; }
+if (!in_array($route, ['/', '/index.php'], true)) { http_response_code(404); exit('Halaman tidak ditemukan.'); }
 require __DIR__ . '/../app/bootstrap.php';
 require ROOT . '/app/layout.php';
 start_session();
@@ -10,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (isset($_POST['logout'])) {
         $_SESSION = [];
         session_destroy();
-        header('Location: index.php');
+        header('Location: /');
         exit;
     } else {
         $id = trim((string) ($_POST['login'] ?? ''));
@@ -30,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['uid'] = $u['id'];
                     $_SESSION['pw'] = md5($u['password']);
                     @unlink($file);
-                    header('Location: main.php');
+                    header('Location: main');
                     exit;
                 }
             }
@@ -40,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
-if (current_user()) { header('Location: main.php'); exit; }
+if (current_user()) { header('Location: main'); exit; }
 page_head('Masuk', 'login');
 ?>
 <main class="card">

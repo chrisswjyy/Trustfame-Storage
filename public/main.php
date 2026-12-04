@@ -14,7 +14,7 @@ sidebar($user, 'all');
   </header>
   <?php if (password_verify('admin123', $user['password'])): ?>
     <div class="alert warn">Kamu masih memakai password default. Website ini bisa diakses dari internet, segera ganti.
-      <?php if ($user['role'] === 'admin'): ?><a href="admin.php">Ganti password</a><?php endif ?></div>
+      <?php if ($user['role'] === 'admin'): ?><a href="admin">Ganti password</a><?php endif ?></div>
   <?php endif ?>
   <div class="toolbar">
     <div id="crumbs"></div>

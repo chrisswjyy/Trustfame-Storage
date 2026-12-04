@@ -64,6 +64,12 @@ function create_user(string $email, string $username, string $password, string $
 
 function start_session(): void
 {
+    // Alamat lama berakhiran .php dialihkan ke alamat bersih
+    $path = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && preg_match('#^/(index|main|admin)\.php$#', $path, $m)) {
+        header('Location: ' . ($m[1] === 'index' ? '/' : '/' . $m[1]));
+        exit;
+    }
     $https = ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' || !empty($_SERVER['HTTPS']);
     ini_set('session.gc_maxlifetime', '86400');
     ini_set('session.gc_probability', '1');
@@ -90,7 +96,7 @@ function current_user(): ?array
 function require_login(): array
 {
     $u = current_user();
-    if (!$u) { header('Location: index.php'); exit; }
+    if (!$u) { header('Location: /'); exit; }
     return $u;
 }
 

@@ -34,13 +34,13 @@ function sidebar(array $user, string $active): void
     echo '<aside id="side"><div class="brand">' . icon('logo') . '<span>Trustfame<small>Cloud Storage</small></span></div><nav>';
     $items = ['all' => ['drive', 'File Saya'], 'image' => ['image', 'Foto'], 'video' => ['video', 'Video'], 'audio' => ['audio', 'Musik'], 'doc' => ['doc', 'Dokumen']];
     foreach ($items as $k => [$i, $label]) {
-        echo '<a href="main.php#' . $k . '" data-cat="' . $k . '"' . ($active === $k ? ' class="active"' : '') . '>' . icon($i) . $label . '</a>';
+        echo '<a href="main#' . $k . '" data-cat="' . $k . '"' . ($active === $k ? ' class="active"' : '') . '>' . icon($i) . $label . '</a>';
     }
     if ($user['role'] === 'admin') {
-        echo '<a href="admin.php"' . ($active === 'admin' ? ' class="active"' : '') . '>' . icon('users') . 'Anggota</a>';
+        echo '<a href="admin"' . ($active === 'admin' ? ' class="active"' : '') . '>' . icon('users') . 'Anggota</a>';
     }
     echo '</nav><div class="meter"><b>Penyimpanan</b><div class="bar"><i id="bar"></i></div><p id="used">Menghitung...</p><p id="free"></p></div>'
         . '<div class="me"><span class="avatar">' . e(strtoupper($user['username'][0])) . '</span><span>' . e($user['username']) . '</span>'
-        . '<form method="post" action="index.php"><input type="hidden" name="csrf" value="' . e(csrf()) . '">'
+        . '<form method="post" action="/"><input type="hidden" name="csrf" value="' . e(csrf()) . '">'
         . '<button name="logout" value="1" class="ghost" title="Keluar">' . icon('logout') . '</button></form></div></aside>';
 }
